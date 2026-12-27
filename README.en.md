@@ -2,7 +2,7 @@
 
 # Smart Namer (dsh-smart-namer)
 
-Adds smart naming to the DSH sidebar: the model reads a session's or workspace's own content, offers a few short name candidates, and you rename by picking one. There is one entry point for sessions, one for workspaces, plus a `rename_target` tool for agents. Version 1.2.x supports DSH 0.4 (including the workspace environment model and the official auxiliary model) and keeps a fallback for DSH 0.2.1 / 0.3.
+Adds smart naming to the DSH sidebar: the model reads a session's or workspace's own content, offers a few short name candidates, and you rename by picking one. There is one entry point for sessions, one for workspaces, plus a `rename_target` tool for agents. Version 1.2.0 supports DSH 0.4 (including the workspace environment model and the official auxiliary model) and keeps a fallback for DSH 0.2.1 / 0.3.
 
 Only public DSH APIs are used; the host installation is never modified.
 

@@ -2,24 +2,24 @@
 
 ## DSH 0.4.0-rc.1 — 2026-12-27
 
-环境：macOS 桌面版 0.4.0-rc.1（`desktop` profile 已重装 `1.2.1` 源码包）；另起隔离的 DSH Web 0.4.0-rc.1 host（临时 `DSH_HOME`，真实账户模型，端口 61797）做全链路自动化验收。
+环境：macOS 桌面版 0.4.0-rc.1（`desktop` profile 已重装 `1.2.0` 源码包）；另起隔离的 DSH Web 0.4.0-rc.1 host（临时 `DSH_HOME`，真实账户模型，端口 61797）做全链路自动化验收。
 
 | 项目 | 观测 |
 |---|---|
-| 桌面插件加载 | `desktop` profile 安装 `dsh-smart-namer@1.2.1`（link 源码），bundle enabled、`rename_target` 工具已注册 |
+| 桌面插件加载 | `desktop` profile 安装 `dsh-smart-namer@1.2.0`（link 源码），bundle enabled、`rename_target` 工具已注册 |
 | 官方辅助模型 | 插件通过真实 `auxiliaryModel` 服务注册会话 / 工作区两个任务；`/models` 返回 `auxiliary: true`，默认 `session=auxiliary, workspace=auxiliary` |
 | 真实模型调用 | 隔离 host 在 `auxiliary` 默认模式下：会话 `/suggest` 约 0.75–0.78 秒、工作区 `/suggest` 返回 3 个名字；切到 `follow` 跟随会话与显式指定 `deepseek-account/deepseek-flash` 均正常返回 3 个名字 |
 | 会话菜单与改名 | Playwright 打开侧栏会话「... → 智能重命名」，783ms 生成 3 个去重候选，点击即改名并弹出 toast，整页重载后标题仍保留 |
 | 工作区 v3 与下拉 | Playwright 打开「更多 → 智能重命名工作区」，切换工作区约 764ms 刷新候选，点击改名弹出 toast 且重载后仍保留；v3 `defaultEnvironmentId` 解析正常 |
-| `/rename` 命令 | 1.2.0 实机验收曾暴露 `readTitle` 结构差异导致第一候选偶现原标题；1.2.1 修复 `sessionTitleText` 后实测无参 `/rename`（1287ms）与带偏好提示 `/rename 更突出插件发版` 均生成新标题并持久化 |
+| `/rename` 命令 | 修复 0.4 `readTitle` 直接快照结构（`sessionTitleText`）后实测无参 `/rename`（1287ms）与带偏好提示 `/rename 更突出插件发版` 均生成新标题并持久化 |
 | Configure 页 | Playwright 打开插件配置：模型下拉默认 `auxiliary`、切换 `follow/default` 及自定义提示词保存并重载后均保持 |
 | 错误路径 | 空会话返回 `no-material`、不存在的会话/工作区返回清晰错误，不臆造标题 |
 | 单元测试 | `node --test test/*.test.mjs`：16 passed（含 `sessionTitleText` 兼容测试） |
 | 宿主路由契约 | mock ctx + 真实 `completeOnce` 路径：`prepareCall` 收到 `auxiliary` 路由、`configure` 回调生效，走 `temperature: 0.3`、`maxTokens: 2000`；不会走旧 `llm.stream` |
 
-**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启（`desktop` profile 已重装 `1.2.1`，客户端最终加载需 Cmd+Q 重启后生效）。
+**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启（`desktop` profile 已重装 `1.2.0`，客户端最终加载需 Cmd+Q 重启后生效）。
 
-**发布状态**：`v1.2.0` tag 与 Release 已留在历史记录（不含 `1.2.1` 标题修复）；`1.2.1` 待提交推送并发布 npm（本机 npm 凭据 `whoami` 为 401 需重新登录）与更新 GitHub Release 说明。
+**发布状态**：待本机 npm 登录并发布 `1.2.0` 后，以最终代码重新打 `v1.2.0` tag 并创建对齐 `v1.1.0` 风格的 GitHub Release。
 
 ## 历史记录：DSH 0.2.1-rc.5 · 2026-10 至 11 月
 
