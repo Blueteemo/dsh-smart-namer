@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 — 2026-12-27
+
+适配 DSH 0.4.0-rc.1，同时保留 0.2.1 / 0.3 的旧路径；无新增运行时依赖。
+
+### 新增
+
+- **接入官方辅助模型（`auxiliaryModel`）**：在 DSH 0.4+ 注册 `smart-namer-session`、`smart-namer-workspace` 两个任务，默认跟随共享辅助模型（「设置 → 模型 → 辅助模型」），推理等级取所选模型支持的最低档。
+- 插件 Configure 的模型选择器新增「使用 DSH 辅助模型（推荐）」并成为 0.4 上的默认值；旧版本仍显示原来的跟随会话 / profile 默认 / 指定模型选项。两套入口的选择互相对应，保存后立即生效。
+- `package.json` 声明 `engines.dsh`：`^0.2.1-rc.5 || ^0.3.0-rc.1 || ^0.4.0-rc.1`。
+
+### 修复
+
+- **DSH 0.4 工作区环境模型**：工作区目录改为从 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 读取；旧版 `workspace.path` 作为回退。修复 0.4 上工作区路径、文件夹名、代号变为空的问题。
+- 会话所属项目 / 代号改用 `workspaceRegistry.resolveBySession(sessionId)`（旧版退回遍历列表），并用同一环境目录解析，修复 0.4 上会话命名丢失项目与代号的问题。
+- 0.4 的 `workspace.rename` 允许不同工作区同名；插件直接沿用服务行为，不再假设名称唯一。
+
+### 验证
+
+- 单元测试 15 项通过（新增工作区 v2/v3 路径、辅助任务注册与调用适配）。
+- 隔离的 DSH 0.4.0-rc.1 Web host（真实 `auxiliaryModel` + DeepSeek account 模型）实测会话 / 工作区建议均返回 3 个名字，约 0.75–0.81 秒。
+- 0.4 Web UI 实测「更多 → 智能重命名工作区」、工作区下拉切换与候选刷新、Configure 模型选择器显示新选项。
+- 桌面端已重装 1.2.0；需要完全重启 App 后才会加载更新后的客户端 bundle。
+
 ## 1.1.0 — 2026-11-01
 
 相对 1.0.0 的改进。

@@ -44,9 +44,10 @@ window.__ModuleLoader__.load({
       'config.models': '命名使用的模型',
       'config.sessionModel': '会话命名',
       'config.workspaceModel': '工作区命名',
-      'config.modelFollow': '跟随会话（推荐）',
+      'config.modelFollow': '跟随会话模型',
       'config.modelDefault': '使用 profile 默认模型',
-      'config.modelsHint': '会话命名默认跟随这个会话实际使用的模型；工作区没有自己的模型，只能用默认或指定一个。改动在保存后立即生效。',
+      'config.modelsHint': '0.4 及以上默认使用 DSH 的辅助模型（设置 → 模型 → 辅助模型）；也可改为跟随会话模型、profile 默认模型或指定一个。改动在保存后立即生效。',
+      'config.modelAuxiliary': '使用 DSH 辅助模型（推荐）',
       'config.session': '会话命名提示词',
       'config.workspace': '工作区命名提示词',
       'config.hint': '留空即使用内置模板；保存后立即生效，无需重启。',
@@ -79,9 +80,10 @@ window.__ModuleLoader__.load({
       'config.models': 'Models used for naming',
       'config.sessionModel': 'Session naming',
       'config.workspaceModel': 'Workspace naming',
-      'config.modelFollow': 'Follow the session (recommended)',
+      'config.modelFollow': 'Follow the session model',
       'config.modelDefault': 'Use the profile default',
-      'config.modelsHint': 'Session naming follows the model that session actually runs on. A workspace has no model of its own, so it uses the profile default or a model you pick. Changes apply on save.',
+      'config.modelsHint': 'On DSH 0.4+ naming uses the DSH auxiliary model by default (Settings → Models → Auxiliary models). You can also follow the session model, use the profile default, or pick a model. Changes apply on save.',
+      'config.modelAuxiliary': 'Use the DSH auxiliary model (recommended)',
       'config.session': 'Session naming prompt',
       'config.workspace': 'Workspace naming prompt',
       'config.hint': 'Leave empty to use the built-in template. Saves apply immediately, no restart.',
@@ -712,13 +714,16 @@ window.__ModuleLoader__.load({
     }
 
     /** Option list for one model picker; keeps an unknown stored value visible. */
-    function buildModelOptions({ options, value, t, withFollow }) {
+    function buildModelOptions({ options, value, t, withFollow, withAuxiliary }) {
       const nodes = []
+      if (withAuxiliary) {
+        nodes.push(React.createElement('option', { key: 'auxiliary', value: 'auxiliary' }, t('config.modelAuxiliary')))
+      }
       if (withFollow) {
         nodes.push(React.createElement('option', { key: 'follow', value: 'follow' }, t('config.modelFollow')))
       }
       nodes.push(React.createElement('option', { key: 'default', value: 'default' }, t('config.modelDefault')))
-      const known = new Set(['follow', 'default'])
+      const known = new Set(['auxiliary', 'follow', 'default'])
       for (const option of options) {
         known.add(option.value)
         nodes.push(React.createElement('option', { key: option.value, value: option.value }, option.label))
@@ -768,6 +773,7 @@ window.__ModuleLoader__.load({
       const [modelOptions, setModelOptions] = useState([])
       const [sessionModel, setSessionModel] = useState('follow')
       const [workspaceModel, setWorkspaceModel] = useState('default')
+      const [auxiliaryModels, setAuxiliaryModels] = useState(false)
 
       useEffect(() => {
         let alive = true
@@ -789,6 +795,7 @@ window.__ModuleLoader__.load({
             setModelOptions(Array.isArray(data.options) ? data.options : [])
             setSessionModel(data.config?.session || 'follow')
             setWorkspaceModel(data.config?.workspace || 'default')
+            setAuxiliaryModels(data.auxiliary === true)
           })
           .catch(() => {})
         return () => {
@@ -836,7 +843,7 @@ window.__ModuleLoader__.load({
               value: sessionModel,
               disabled: saving,
               onChange: (event) => setSessionModel(event.target.value),
-            }, buildModelOptions({ options: modelOptions, value: sessionModel, t, withFollow: true })),
+            }, buildModelOptions({ options: modelOptions, value: sessionModel, t, withFollow: true, withAuxiliary: auxiliaryModels })),
           ]),
           React.createElement('label', { key: 'wm', style: ROW_STYLE }, [
             React.createElement('span', { key: 't', style: ROW_LABEL_STYLE }, t('config.workspaceModel')),
@@ -846,7 +853,7 @@ window.__ModuleLoader__.load({
               value: workspaceModel,
               disabled: saving,
               onChange: (event) => setWorkspaceModel(event.target.value),
-            }, buildModelOptions({ options: modelOptions, value: workspaceModel, t, withFollow: false })),
+            }, buildModelOptions({ options: modelOptions, value: workspaceModel, t, withFollow: false, withAuxiliary: auxiliaryModels })),
           ]),
           React.createElement('p', { key: 'h', style: HINT_STYLE }, t('config.modelsHint')),
         ]),

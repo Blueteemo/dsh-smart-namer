@@ -264,6 +264,25 @@ function readablePath(text) {
   }
 }
 
+/**
+ * Directory a workspace starts in. DSH 0.4 moved it from `workspace.path`
+ * into the workspace's default environment; older releases still expose the
+ * property directly.
+ */
+function workspaceDirectory(ctx, workspace) {
+  if (!workspace) return ''
+  try {
+    const id = workspace.defaultEnvironmentId
+    if (typeof id === 'string' && id !== '') {
+      const directory = ctx.get('workspaceRegistry')?.environments?.mainDirectory?.(id)
+      if (typeof directory === 'string' && directory !== '') return directory
+    }
+  } catch {
+    /* fall back to the pre-0.4 property */
+  }
+  return typeof workspace.path === 'string' ? workspace.path : ''
+}
+
 /** Last segment of a path, decoded. */
 function folderName(path) {
   const parts = String(path ?? '').split('/').filter(Boolean)
@@ -387,9 +406,10 @@ async function readSessionMaterial(ctx, sessionId, signal) {
   let project = ''
   let codes = []
   try {
-    const owner = ctx.get('workspaceRegistry')?.list?.()
-      ?.find((workspace) => (workspace.sessionIds ?? []).some((id) => String(id) === sessionId))
-    const folder = folderName(owner?.path)
+    const registry = ctx.get('workspaceRegistry')
+    const owner = registry?.resolveBySession?.(sessionId)
+      ?? registry?.list?.()?.find((workspace) => (workspace.sessionIds ?? []).some((id) => String(id) === sessionId))
+    const folder = folderName(workspaceDirectory(ctx, owner))
     const label = String(owner?.title ?? '').trim()
     // `default-workspace` is DSH's catch-all bucket: its title and folder carry
     // no project information, so neither may leak into a session name.
@@ -454,9 +474,10 @@ async function readWorkspaceMaterial(ctx, workspaceId, signal) {
     first = pickSurfaceTexts(surface?.events).first
   }
 
-  const folder = folderName(workspace.path)
+  const directory = workspaceDirectory(ctx, workspace)
+  const folder = folderName(directory)
   return {
-    path: readablePath(workspace.path),
+    path: readablePath(directory),
     folder,
     codes: codeTokens(folder),
     title: String(workspace.title ?? '').trim(),
@@ -481,7 +502,9 @@ function profileDir(ctx) {
  */
 function loadModelConfig(ctx) {
   const dir = profileDir(ctx)
-  const empty = { session: 'follow', workspace: 'default' }
+  const empty = auxiliarySlots.size > 0
+    ? { session: 'auxiliary', workspace: 'auxiliary' }
+    : { session: 'follow', workspace: 'default' }
   if (dir === '') return empty
   try {
     const parsed = JSON.parse(readFileSync(join(dir, MODELS_FILE), 'utf8'))
@@ -536,6 +559,58 @@ function savePromptOverrides(ctx, next) {
  * other model, which silently costs them the token-saving request.
  */
 const effortRejects = new Set()
+// DSH 0.4's auxiliary-model service owns one independently configurable task
+// per entry point. Both keys stay empty on older DSH, which keeps the native
+// model path below.
+const auxiliarySlots = new Map()
+const AUXILIARY_TASKS = {
+  session: {
+    id: 'smart-namer-session',
+    label: { en: 'Smart rename · session', zh: '智能重命名 · 会话' },
+  },
+  workspace: {
+    id: 'smart-namer-workspace',
+    label: { en: 'Smart rename · workspace', zh: '智能重命名 · 工作区' },
+  },
+}
+
+/**
+ * Declare the naming tasks on DSH 0.4+. `AuxiliaryModel.bindSlot` is the
+ * documented API; taking it from the live service avoids adding a runtime
+ * dependency or a hard import that older host versions cannot resolve.
+ */
+function bindAuxiliaryTasks(ctx) {
+  const service = ctx.get('auxiliaryModel')
+  const AuxiliaryModel = service?.constructor
+  if (!service || typeof AuxiliaryModel?.bindSlot !== 'function') return
+  auxiliarySlots.clear()
+  for (const [key, task] of Object.entries(AUXILIARY_TASKS)) {
+    auxiliarySlots.set(key, AuxiliaryModel.bindSlot(ctx, {
+      id: task.id,
+      label: task.label,
+      defaultModel: 'auxiliary',
+      defaultEffort: 'lowest',
+    }, 'builtin'))
+    if (typeof service.registerPreference === 'function') {
+      const register = () => service.registerPreference(task.id, () => auxiliaryPreferenceFor(ctx, key))
+      if (typeof ctx.effect === 'function') ctx.effect(register)
+      else register()
+    }
+  }
+}
+
+/**
+ * Adapt the plugin's existing per-entry model picker to an auxiliary task
+ * preference. `follow`/`default` become `primary`; the route passed to the
+ * slot's resolve() already expresses what each of those means.
+ */
+function auxiliaryPreferenceFor(ctx, key) {
+  const stored = loadModelConfig(ctx)[key]
+  if (stored === 'auxiliary') return { model: 'auxiliary' }
+  const explicit = parseModelValue(stored)
+  if (explicit) return { model: explicit }
+  return { model: 'primary' }
+}
 
 /**
  * Pick the model to name with. A session that is already running has its own
@@ -577,7 +652,45 @@ async function completeOnce(ctx, prompt, signal, sessionId, preferred) {
   const llm = ctx.get('llm')
   if (!llm) throw new Error('llm-unavailable')
   const selection = resolveConfiguredSelection(ctx, sessionId, preferred)
-  if (!selection?.provider || !selection?.model) throw new Error('model-unavailable')
+  const auxiliary = auxiliarySlots.get(sessionId ? 'session' : 'workspace')
+  if (!auxiliary && (!selection?.provider || !selection?.model)) throw new Error('model-unavailable')
+
+  if (auxiliary) {
+    const primary = selection?.provider && selection?.model
+      ? { provider: selection.provider, model: selection.model }
+      : undefined
+    const chosen = await auxiliary.resolve(primary, signal)
+    const call = await llm.prepareCall({
+      ...chosen.route,
+      temperature: 0.3,
+      // Task-effort policy decides whether this model thinks. Leave room for
+      // both reasoning and the four short lines without changing that policy.
+      maxTokens: 2000,
+    }, signal, chosen.configure)
+    const chunks = new Map()
+    let finish
+    const stream = call.stream({
+      ...call.config,
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+      signal,
+    })
+    for await (const chunk of stream) {
+      if (chunk.type === 'text-delta') {
+        chunks.set(chunk.index, (chunks.get(chunk.index) ?? '') + chunk.text)
+      } else if (chunk.type === 'block-end' && chunk.block?.type === 'text' && !chunks.has(chunk.index)) {
+        chunks.set(chunk.index, chunk.block.text)
+      } else if (chunk.type === 'finish') {
+        finish = chunk.reason
+      }
+    }
+    if (finish?.kind === 'error' || finish?.kind === 'aborted') {
+      throw new Error(finish.failure?.message || 'model-error')
+    }
+    return [...chunks.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([, text]) => text)
+      .join('')
+  }
 
   const run = async ({ effort, maxTokens }) => {
     const chunks = new Map()
@@ -853,7 +966,13 @@ function registerModelsRoute(ctx, host) {
         return
       }
       if (req.method === 'GET') {
-        sendJson(res, 200, { ok: true, config: loadModelConfig(ctx), options: await listModelOptions(ctx) })
+        sendJson(res, 200, {
+          ok: true,
+          config: loadModelConfig(ctx),
+          options: await listModelOptions(ctx),
+          // On DSH 0.4+ the plugin's Configure picker offers the shared model.
+          auxiliary: auxiliarySlots.size > 0,
+        })
         return
       }
       if (req.method !== 'POST') {
@@ -953,6 +1072,9 @@ function registerTool(ctx, tools) {
 }
 
 function apply(ctx) {
+  // Present only on DSH >= 0.4. The binding's own injection follows service
+  // replacement and is disposed with this plugin context.
+  ctx.inject(['auxiliaryModel'], () => bindAuxiliaryTasks(ctx))
   ctx.inject(['webServer'], (child) => {
     registerHttp(child, child.webServer)
     registerPromptRoute(child, child.webServer)
@@ -962,6 +1084,6 @@ function apply(ctx) {
   ctx.inject(['commands'], (child) => registerRenameCommand(child, child.commands))
 }
 
-export { apply, fill, parseNames, tidyName }
+export { apply, auxiliaryPreferenceFor, bindAuxiliaryTasks, completeOnce, fill, parseNames, tidyName, workspaceDirectory }
 export const name = NAME
 export const inject = []

@@ -2,7 +2,7 @@
 
 # 智能命名（dsh-smart-namer）
 
-给 DSH 侧栏加一个「智能命名」：模型读取会话或工作区自身的内容，给出几个候选短名，**选中其一即可改名**。会话和工作区各有一个入口，另附一个给 Agent 用的 `rename_target` 工具。
+给 DSH 侧栏加一个「智能命名」：模型读取会话或工作区自身的内容，给出几个候选短名，**选中其一即可改名**。会话和工作区各有一个入口，另附一个给 Agent 用的 `rename_target` 工具。当前 1.2.0 已适配 DSH 0.4（含工作区环境模型与官方辅助模型），同时保留 0.2.1 / 0.3 的回退路径。
 
 只使用 DSH 公开接口，不修改宿主安装目录。
 
@@ -73,12 +73,17 @@ dsh plugin --profile desktop add https://github.com/Blueteemo/dsh-smart-namer/re
 
 不读工具输出、文件内容和完整日志——发给模型的就是上面这些文本。
 
-命名用哪个模型：**会话**默认跟随它自己最近一次实际运行的模型；**工作区**没有自己的模型，用 profile 默认。两者都可以在插件配置页改（见下一节）。一次调用，超时 20 秒，不向用户流式输出；失败时会说明是响应太慢、模型服务异常（附上游原文），还是确实没给出可用名字。
+命名用哪个模型：
+
+- **DSH 0.4+**：默认使用 DSH 的辅助模型（在「设置 → 模型 → 辅助模型」配置共享默认值；`automatic` 会依次尝试候选，最后回退到主模型）。插件把自己的会话命名、工作区命名注册为官方 `auxiliaryModel` 服务里的两个独立任务，推理等级取模型支持的最低档。在插件 **Configure** 里可以把会话命名或工作区命名分别改为「使用 DSH 辅助模型（推荐）」「跟随会话模型」（仅会话）「使用 profile 默认模型」或指定某个模型；保存后立即生效。选「使用 DSH 辅助模型」时，共用默认值在每次调用时读取最新配置。
+- **DSH 0.2.1 / 0.3**：没有 `auxiliaryModel` 服务，插件退回旧行为与旧模型选择器：会话默认跟随它自己最近一次实际运行的模型，工作区使用 profile 默认模型。
+- **一次调用，超时 20 秒**，不向用户流式输出；失败时会说明是响应太慢、模型服务异常（附上游原文），还是确实没给出可用名字。0.4 上若辅助模型服务本身报错（如任务配置的推理等级不受支持），错误会按模型服务异常显示，不会偷偷换模型重试。
 
 ## 自定义提示词与模型
 
-插件页（设置 → 插件 → dsh-smart-namer）的 **Configure** 里有「会话命名提示词」和「工作区命名提示词」两个编辑框：
+插件页（设置 → 插件 → dsh-smart-namer）的 **Configure** 里有模型选择、「会话命名提示词」和「工作区命名提示词」编辑框：
 
+- 模型选择存于 `<profile>/dsh-smart-namer.models.json`；0.4 上默认值是 `auxiliary`（跟随 DSH 共享辅助模型），旧版本默认值是 `follow` / `default`
 - 留空 = 使用内置模板；编辑框里灰色占位符就是内置模板本身
 - 保存后**立即生效**，不需要重启
 - 保存在当前 profile 目录的 `dsh-smart-namer.prompts.json`
@@ -100,7 +105,7 @@ dsh plugin --profile desktop add https://github.com/Blueteemo/dsh-smart-namer/re
 { "kind": "session", "id": "session-...", "title": "新名字" }
 ```
 
-`kind` 为 `session` 或 `workspace`。会话改名走 `sessionController.rename`（必要时先恢复会话），工作区改名走 `workspaceController.rename`（校验非空和重名）。
+`kind` 为 `session` 或 `workspace`。会话改名走 `sessionController.rename`（必要时先恢复会话），工作区改名走 `workspaceController.rename`（校验非空；DSH 0.4 起不同工作区可以同名）。
 
 ## 截图
 

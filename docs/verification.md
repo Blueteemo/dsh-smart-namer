@@ -1,5 +1,24 @@
 # 验证记录
 
+## DSH 0.4.0-rc.1 — 2026-12-27
+
+环境：macOS 桌面版 0.4.0-rc.1；另起隔离的 DSH Web 0.4.0-rc.1 host（临时 `DSH_HOME`，真实账户模型，端口 61797）做自动化验证。
+
+| 项目 | 观测 |
+|---|---|
+| 桌面插件重载 | bundle `dsh-smart-namer@1.2.0`，插件行 active；没有回归报错 |
+| 官方辅助模型 | 插件通过真实 `auxiliaryModel` 服务注册会话 / 工作区两个任务；`/models` 返回 `auxiliary: true`，默认 `session=auxiliary, workspace=auxiliary` |
+| 真实模型调用 | 隔离 host 的 `/suggest`：工作区 0.808 秒、会话 0.747 秒，均返回 3 个名字；启动日志显示 DeepSeek account 模型目录被用于自动选择 |
+| 工作区 v3 | 真实 v3 `workspace.json`（含 `defaultEnvironmentId` / `environments`）下，工作区建议正常 |
+| 工作区下拉 | Playwright 打开「更多 → 智能重命名工作区」，切换到另一个工作区后候选刷新约 0.9 秒；Esc 关闭不改名 |
+| Configure 页 | Playwright 打开已安装的 1.2.0 插件配置：两个下拉都显示「使用 DSH 辅助模型（推荐）」并默认选中；旧选项仍在 |
+| 单元测试 | `node --test test/*.test.mjs`：15 passed |
+| 宿主路由契约 | mock ctx + 真实 `completeOnce` 路径：`prepareCall` 收到 `auxiliary` 路由、`configure` 回调生效，走 `temperature: 0.3`、`maxTokens: 2000`；不会走旧 `llm.stream` |
+
+**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启；本轮修改了客户端文案/选项，最终重启后的桌面实机观感待验收。npm 发布未执行。
+
+## 历史记录：DSH 0.2.1-rc.5 · 2026-10 至 11 月
+
 环境：DSH 0.2.1-rc.5 · macOS · profile `desktop`。
 
 ## 功能

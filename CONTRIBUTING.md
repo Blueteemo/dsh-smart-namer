@@ -11,7 +11,7 @@ node --check index.js && node --check client.js   # 语法
 node --test test/*.test.mjs                       # 单元测试
 ```
 
-`index.js` 导出 `apply`、`fill`、`parseNames`、`tidyName`，测试直接调用它们。
+`index.js` 导出 `apply`、`fill`、`parseNames`、`tidyName` 以及测试用的 `workspaceDirectory`、`bindAuxiliaryTasks`、`completeOnce`；测试直接调用它们。
 
 ## 客户端改动必须重启
 
@@ -23,14 +23,14 @@ node --test test/*.test.mjs                       # 单元测试
 
 ```
 dsh-smart-namer/
-├── index.js            # Host：/rename 命令、HTTP /suggest、rename_target 工具、模型调用
-├── client.js           # Client：两个菜单项、工作区下拉弹窗、toast、配置页表单
+├── index.js            # Host：/rename 命令、HTTP /suggest、rename_target 工具、辅助模型调用
+├── client.js           # Client：两个菜单项、工作区下拉弹窗、toast、模型与提示词表单
 ├── cordis.patch.yml    # 插件行
 ├── package.json        # npm 包 + dsh.bundle + dsh.client
 ├── locale/{zh,en}.json # 插件管理器里的标题与描述
 ├── test/               # 单元测试（node --test）
 ├── icon.svg            # 插件图标；assets/ 下是 180px 位图
-└── docs/               # 截图 + 验证记录
+└── docs/               # 截图 + 验证记录 + DSH 0.4 调查
 ```
 
 ## 发版
