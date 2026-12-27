@@ -133,6 +133,19 @@ function hanCount(text) {
   return (String(text).match(/[\u3400-\u4DBF\u4E00-\u9FFF]/g) ?? []).length
 }
 
+/**
+ * Read a title from either sessionQuery shape: older hosts wrap the snapshot
+ * as `{ title: { title } }`, while DSH 0.4's readTitle returns the snapshot
+ * directly as `{ title }`. readTitleSnapshots returns observations that still
+ * nest the snapshot under `title`.
+ */
+function sessionTitleText(value) {
+  if (typeof value === 'string') return value.trim()
+  const inner = value?.title
+  if (typeof inner === 'string') return inner.trim()
+  return typeof inner?.title === 'string' ? inner.title.trim() : ''
+}
+
 /** Bound a string by code points so a 200-character cut never splits a surrogate pair. */
 function clip(text, max = MATERIAL_CHARS) {
   const chars = Array.from(String(text ?? ''))
@@ -398,7 +411,7 @@ async function readSessionMaterial(ctx, sessionId, signal) {
     query.readSurface(sessionId),
   ])
   signal.throwIfAborted()
-  const title = String(titleObservation?.title?.title ?? '').trim()
+  const title = sessionTitleText(titleObservation)
   const { first, lastUser, last, samples } = pickSurfaceTexts(surface?.events)
   // A fresh session usually carries a placeholder title but no messages at all.
   // A title alone is not material: naming from it would invent a topic.
@@ -461,7 +474,7 @@ async function readWorkspaceMaterial(ctx, workspaceId, signal) {
     const byId = new Map()
     for (const observation of observations) {
       if (observation?.status === 'fulfilled') {
-        byId.set(String(observation.sessionId), String(observation.value?.title?.title ?? '').trim())
+        byId.set(String(observation.sessionId), sessionTitleText(observation.value))
       }
     }
     titles = recent.map((record) => byId.get(String(record.header.id)) || '（未命名）')
@@ -1084,6 +1097,6 @@ function apply(ctx) {
   ctx.inject(['commands'], (child) => registerRenameCommand(child, child.commands))
 }
 
-export { apply, auxiliaryPreferenceFor, bindAuxiliaryTasks, completeOnce, fill, parseNames, tidyName, workspaceDirectory }
+export { apply, auxiliaryPreferenceFor, bindAuxiliaryTasks, completeOnce, fill, parseNames, sessionTitleText, tidyName, workspaceDirectory }
 export const name = NAME
 export const inject = []

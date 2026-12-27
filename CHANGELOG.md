@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1 — 2026-12-27
+
+### 修复
+
+- **DSH 0.4 会话标题结构兼容**：DSH 0.4 的 `sessionQuery.readTitle` 直接返回 `SessionTitleSnapshot`（`{ title }`），而旧版返回包裹 `{ title: { title } }` 的 observation；此前读不到现有标题，导致 prompt 缺少「现有标题」且 `parseNames` 无法过滤与当前标题重复的候选（如 `/rename` 偶现输出原标题）。新增 `sessionTitleText` 同时兼容字符串、直接快照与 observation 结构，并在 `readSessionMaterial` 与 `readWorkspaceMaterial` 统一使用。
+
+### 验证
+
+- 单元测试 16 项通过（新增 `sessionTitleText` 多结构回归测试）。
+- 隔离 DSH 0.4.0-rc.1 真实环境全链路回归通过：侧栏会话「... → 智能重命名」、侧栏「更多 → 智能重命名工作区」、`/rename`（无参及带偏好提示）、Configure 模型与提示词保存重载、改名跨整页刷新持久化、空会话/缺失对象错误提示、桌面 `desktop` profile 重装均已验证。
+
 ## 1.2.0 — 2026-12-27
 
 适配 DSH 0.4.0-rc.1，同时保留 0.2.1 / 0.3 的旧路径；无新增运行时依赖。

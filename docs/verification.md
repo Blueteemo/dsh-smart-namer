@@ -2,22 +2,24 @@
 
 ## DSH 0.4.0-rc.1 — 2026-12-27
 
-环境：macOS 桌面版 0.4.0-rc.1；另起隔离的 DSH Web 0.4.0-rc.1 host（临时 `DSH_HOME`，真实账户模型，端口 61797）做自动化验证。
+环境：macOS 桌面版 0.4.0-rc.1（`desktop` profile 已重装 `1.2.1` 源码包）；另起隔离的 DSH Web 0.4.0-rc.1 host（临时 `DSH_HOME`，真实账户模型，端口 61797）做全链路自动化验收。
 
 | 项目 | 观测 |
 |---|---|
-| 桌面插件重载 | bundle `dsh-smart-namer@1.2.0`，插件行 active；没有回归报错 |
+| 桌面插件加载 | `desktop` profile 安装 `dsh-smart-namer@1.2.1`（link 源码），bundle enabled、`rename_target` 工具已注册 |
 | 官方辅助模型 | 插件通过真实 `auxiliaryModel` 服务注册会话 / 工作区两个任务；`/models` 返回 `auxiliary: true`，默认 `session=auxiliary, workspace=auxiliary` |
-| 真实模型调用 | 隔离 host 的 `/suggest`：工作区 0.808 秒、会话 0.747 秒，均返回 3 个名字；启动日志显示 DeepSeek account 模型目录被用于自动选择 |
-| 工作区 v3 | 真实 v3 `workspace.json`（含 `defaultEnvironmentId` / `environments`）下，工作区建议正常 |
-| 工作区下拉 | Playwright 打开「更多 → 智能重命名工作区」，切换到另一个工作区后候选刷新约 0.9 秒；Esc 关闭不改名 |
-| Configure 页 | Playwright 打开已安装的 1.2.0 插件配置：两个下拉都显示「使用 DSH 辅助模型（推荐）」并默认选中；旧选项仍在 |
-| 单元测试 | `node --test test/*.test.mjs`：15 passed |
+| 真实模型调用 | 隔离 host 在 `auxiliary` 默认模式下：会话 `/suggest` 约 0.75–0.78 秒、工作区 `/suggest` 返回 3 个名字；切到 `follow` 跟随会话与显式指定 `deepseek-account/deepseek-flash` 均正常返回 3 个名字 |
+| 会话菜单与改名 | Playwright 打开侧栏会话「... → 智能重命名」，783ms 生成 3 个去重候选，点击即改名并弹出 toast，整页重载后标题仍保留 |
+| 工作区 v3 与下拉 | Playwright 打开「更多 → 智能重命名工作区」，切换工作区约 764ms 刷新候选，点击改名弹出 toast 且重载后仍保留；v3 `defaultEnvironmentId` 解析正常 |
+| `/rename` 命令 | 1.2.0 实机验收曾暴露 `readTitle` 结构差异导致第一候选偶现原标题；1.2.1 修复 `sessionTitleText` 后实测无参 `/rename`（1287ms）与带偏好提示 `/rename 更突出插件发版` 均生成新标题并持久化 |
+| Configure 页 | Playwright 打开插件配置：模型下拉默认 `auxiliary`、切换 `follow/default` 及自定义提示词保存并重载后均保持 |
+| 错误路径 | 空会话返回 `no-material`、不存在的会话/工作区返回清晰错误，不臆造标题 |
+| 单元测试 | `node --test test/*.test.mjs`：16 passed（含 `sessionTitleText` 兼容测试） |
 | 宿主路由契约 | mock ctx + 真实 `completeOnce` 路径：`prepareCall` 收到 `auxiliary` 路由、`configure` 回调生效，走 `temperature: 0.3`、`maxTokens: 2000`；不会走旧 `llm.stream` |
 
-**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启；本轮修改了客户端文案/选项，最终重启后的桌面实机观感待验收。
+**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启（`desktop` profile 已重装 `1.2.1`，客户端最终加载需 Cmd+Q 重启后生效）。
 
-**已发布**：git 提交 `09a1808`、tag `v1.2.0` 已推送 GitHub；GitHub Release [v1.2.0](https://github.com/Blueteemo/dsh-smart-namer/releases/tag/v1.2.0) 与资产 `dsh-smart-namer.tgz` 已创建。npm publish 尝试失败：本机 npm 凭据 `whoami` 为 401、发布为 404（无权限）；registry 上最新仍是 1.1.0，需要有效 npm 登录后执行 `npm publish --access public`。
+**发布状态**：`v1.2.0` tag 与 Release 已留在历史记录（不含 `1.2.1` 标题修复）；`1.2.1` 待提交推送并发布 npm（本机 npm 凭据 `whoami` 为 401 需重新登录）与更新 GitHub Release 说明。
 
 ## 历史记录：DSH 0.2.1-rc.5 · 2026-10 至 11 月
 
