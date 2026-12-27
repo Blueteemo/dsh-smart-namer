@@ -104,5 +104,5 @@
 
 - 建议 tag / release **v1.2.0**：已改 `package.json`、`CHANGELOG.md`、中文/英文 README、测试。发布说明重点写两条：0.4 工作区路径回归修复；0.4 默认切换到官方共享辅助模型（可在 Configure 切回旧行为）。
 - `engines.dsh` 用 `^0.2.1-rc.5 || ^0.3.0-rc.1 || ^0.4.0-rc.1`：兼容 npm `latest`（0.3 线）和桌面 `next`（0.4 线）；0.4 正式版/后续 0.4.x 也被 `^0.4.0-rc.1` 接受，0.5 需重新评估。
-- 当前状态：代码、文档与本地安装已到 1.2.0；**尚未 git commit/tag/push、GitHub Release、npm publish**。本机 npm 凭据调用 `npm whoami` 得到 401，发 npm 前需要有效登录；GitHub CLI 已登录且 push 可用。是否立即发版可在确认后执行（对外发布不可撤销）。
+- 当前状态：代码、文档与本地安装已到 1.2.0；已提交 `09a1808`、打 tag `v1.2.0` 并推送 GitHub，GitHub Release `v1.2.0` 已创建并上传 `dsh-smart-namer.tgz`。**npm publish 尚未成功**：本机 npm 凭据 `npm whoami` 为 401，实际 publish 返回 404 无权限；registry 上最新仍是 1.1.0，需要有效 npm 登录后执行 `npm publish --access public`。
 - 后续（非本次范围）：① 让会话菜单迁移到 `ctx.contextMenus`；② 若希望官方插件 Settings 页直接出现两个辅助任务并正式声明依赖官方包，需接受 profile 安装额外官方包与至少一次去重 warning；③ 继续观察官方是否加入多候选命名/自动标题覆盖策略。

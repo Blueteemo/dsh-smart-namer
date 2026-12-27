@@ -15,7 +15,9 @@
 | 单元测试 | `node --test test/*.test.mjs`：15 passed |
 | 宿主路由契约 | mock ctx + 真实 `completeOnce` 路径：`prepareCall` 收到 `auxiliary` 路由、`configure` 回调生效，走 `temperature: 0.3`、`maxTokens: 2000`；不会走旧 `llm.stream` |
 
-**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启；本轮修改了客户端文案/选项，最终重启后的桌面实机观感待验收。npm 发布未执行。
+**未做**：没有对正在使用的桌面 App 执行 Cmd+Q 全量重启；本轮修改了客户端文案/选项，最终重启后的桌面实机观感待验收。
+
+**已发布**：git 提交 `09a1808`、tag `v1.2.0` 已推送 GitHub；GitHub Release [v1.2.0](https://github.com/Blueteemo/dsh-smart-namer/releases/tag/v1.2.0) 与资产 `dsh-smart-namer.tgz` 已创建。npm publish 尝试失败：本机 npm 凭据 `whoami` 为 401、发布为 404（无权限）；registry 上最新仍是 1.1.0，需要有效 npm 登录后执行 `npm publish --access public`。
 
 ## 历史记录：DSH 0.2.1-rc.5 · 2026-10 至 11 月
 
